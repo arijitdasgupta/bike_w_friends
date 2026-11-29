@@ -33,8 +33,8 @@ pub type DisplayType = Ssd1306<
         hal::I2C<
             pac::I2C1,
             (
-                Pin<gpio::bank0::Gpio2, gpio::FunctionI2c, gpio::PullUp>,
-                Pin<gpio::bank0::Gpio3, gpio::FunctionI2c, gpio::PullUp>,
+                Pin<gpio::bank0::Gpio14, gpio::FunctionI2c, gpio::PullUp>,
+                Pin<gpio::bank0::Gpio15, gpio::FunctionI2c, gpio::PullUp>,
             ),
         >,
     >,
@@ -42,10 +42,11 @@ pub type DisplayType = Ssd1306<
     BufferedGraphicsMode<DisplaySize128x64>,
 >;
 
-type LeftBt = gpio::Pin<gpio::bank0::Gpio16, gpio::FunctionSioInput, gpio::PullUp>;
-type CenterBt = gpio::Pin<gpio::bank0::Gpio17, gpio::FunctionSioInput, gpio::PullUp>;
-type RightBt = gpio::Pin<gpio::bank0::Gpio18, gpio::FunctionSioInput, gpio::PullUp>;
-type InputButtons<'a> = (LeftBt, CenterBt, RightBt);
+type BtA = gpio::Pin<gpio::bank0::Gpio0, gpio::FunctionSioInput, gpio::PullUp>;
+type BtB = gpio::Pin<gpio::bank0::Gpio4, gpio::FunctionSioInput, gpio::PullUp>;
+type BtC = gpio::Pin<gpio::bank0::Gpio8, gpio::FunctionSioInput, gpio::PullUp>;
+type BtD = gpio::Pin<gpio::bank0::Gpio12, gpio::FunctionSioInput, gpio::PullUp>;
+type InputButtons<'a> = (BtA, BtB, BtC, BtD);
 
 static INPUT_IRC_SHARED: Mutex<RefCell<Option<InputButtons>>> = Mutex::new(RefCell::new(None));
 
@@ -53,9 +54,10 @@ static INPUT_IRC_SHARED: Mutex<RefCell<Option<InputButtons>>> = Mutex::new(RefCe
 static mut CORE1_STACK: Stack<8192> = Stack::new();
 
 pub enum ButtonInput {
-    Left,
-    Center,
-    Right,
+    A,
+    B,
+    C,
+    D,
 }
 
 // Queue to communicate between IRQ and core1
@@ -75,8 +77,8 @@ fn core1_task(clocks: ClocksManager) -> ! {
 
     let mut timer = hal::Timer::new(peripherals.TIMER, &mut peripherals.RESETS, &clocks);
     // Configure two pins as being I²C, not GPIO
-    let sda_pin: Pin<_, FunctionI2C, _> = pins.gpio2.reconfigure();
-    let scl_pin: Pin<_, FunctionI2C, _> = pins.gpio3.reconfigure();
+    let sda_pin: Pin<_, FunctionI2C, _> = pins.gpio14.reconfigure();
+    let scl_pin: Pin<_, FunctionI2C, _> = pins.gpio15.reconfigure();
 
     // Initializing display interface, display & text style etc.
     let i2c = hal::I2C::i2c1(
@@ -101,12 +103,14 @@ fn core1_task(clocks: ClocksManager) -> ! {
     let rosc = rosc.initialize_with_freq(1.kHz());
 
     // Button interrupts
-    let bt_left = pins.gpio16.into_pull_up_input();
-    let bt_center = pins.gpio17.into_pull_up_input();
-    let bt_right = pins.gpio18.into_pull_up_input();
-    bt_left.set_interrupt_enabled(EdgeLow, true);
-    bt_center.set_interrupt_enabled(EdgeLow, true);
-    bt_right.set_interrupt_enabled(EdgeLow, true);
+    let bt_a = pins.gpio0.into_pull_up_input();
+    let bt_b = pins.gpio4.into_pull_up_input();
+    let bt_c = pins.gpio8.into_pull_up_input();
+    let bt_d = pins.gpio12.into_pull_up_input();
+    bt_a.set_interrupt_enabled(EdgeLow, true);
+    bt_b.set_interrupt_enabled(EdgeLow, true);
+    bt_c.set_interrupt_enabled(EdgeLow, true);
+    bt_d.set_interrupt_enabled(EdgeLow, true);
 
     // Inter IR routine queue setup
     let (_, mut rx) = unsafe { INPUT_Q.split() };
@@ -115,7 +119,7 @@ fn core1_task(clocks: ClocksManager) -> ! {
     critical_section::with(|cs| {
         INPUT_IRC_SHARED
             .borrow(cs)
-            .replace(Some((bt_left, bt_center, bt_right)));
+            .replace(Some((bt_a, bt_b, bt_c, bt_d)));
     });
 
     // Game systems & states
@@ -133,11 +137,7 @@ fn core1_task(clocks: ClocksManager) -> ! {
     loop {
         // Updating states
         while let Some(input) = rx.dequeue() {
-            match input {
-                ButtonInput::Left => game.process_input(input),
-                ButtonInput::Center => game.process_input(input),
-                ButtonInput::Right => game.process_input(input),
-            }
+            game.process_input(input);
         }
 
         // Do a tick with three random bits of three friends
@@ -172,20 +172,24 @@ fn IO_IRQ_BANK0() {
     }
 
     if let Some(state_stuff) = INPUTS {
-        let (left, center, right) = state_stuff;
+        let (a, b, c, d) = state_stuff;
 
-        if left.interrupt_status(EdgeLow) {
-            let _ = tx.enqueue(ButtonInput::Left);
-            info!("left");
-            left.clear_interrupt(EdgeLow);
-        } else if center.interrupt_status(EdgeLow) {
-            let _ = tx.enqueue(ButtonInput::Center);
-            info!("center");
-            center.clear_interrupt(EdgeLow);
-        } else if right.interrupt_status(EdgeLow) {
-            let _ = tx.enqueue(ButtonInput::Right);
-            info!("right");
-            right.clear_interrupt(EdgeLow);
+        if a.interrupt_status(EdgeLow) {
+            let _ = tx.enqueue(ButtonInput::A);
+            info!("A");
+            a.clear_interrupt(EdgeLow);
+        } else if b.interrupt_status(EdgeLow) {
+            let _ = tx.enqueue(ButtonInput::B);
+            info!("B");
+            b.clear_interrupt(EdgeLow);
+        } else if c.interrupt_status(EdgeLow) {
+            let _ = tx.enqueue(ButtonInput::C);
+            info!("C");
+            c.clear_interrupt(EdgeLow);
+        } else if d.interrupt_status(EdgeLow) {
+            let _ = tx.enqueue(ButtonInput::D);
+            info!("D");
+            d.clear_interrupt(EdgeLow);
         }
     }
 }

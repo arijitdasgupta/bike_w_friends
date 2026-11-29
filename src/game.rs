@@ -87,9 +87,10 @@ impl Game<'_> {
 
     pub fn process_input(&mut self, input: ButtonInput) {
         match input {
-            ButtonInput::Left => self.update_velocities(Shift::Down),
-            ButtonInput::Center => (),
-            ButtonInput::Right => self.update_velocities(Shift::Up),
+            ButtonInput::A => self.update_velocities(Shift::Down),
+            ButtonInput::B => (),
+            ButtonInput::C => self.update_velocities(Shift::Up),
+            ButtonInput::D => (),
         }
     }
 
