@@ -21,4 +21,6 @@ I go on bike rides with friends across Scandinavia every year with my friends. T
  - Add instructions for hooking up the buttons and displays.
  - Add how to play instructions.
  - Add start screen & play-pause?
+ - Make the build support both RP2040 and RP2350 (this branch is RP2040-only,
+   off 690f2dd; main is RP2350-only) — e.g. feature-gate the HAL/pins per target.
 
